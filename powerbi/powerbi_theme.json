@@ -1,0 +1,40 @@
+{
+  "name": "Customer Purchase Behaviour Theme",
+  "dataColors": [
+    "#2563EB",
+    "#0D9488",
+    "#F59E0B",
+    "#EF4444",
+    "#7C3AED",
+    "#10B981",
+    "#EC4899",
+    "#64748B"
+  ],
+  "background": "#F1F5F9",
+  "foreground": "#0F172A",
+  "tableAccent": "#1E3A8A",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "title": [
+          {
+            "fontColor": { "solid": { "color": "#0F172A" } },
+            "fontSize": 12
+          }
+        ],
+        "background": [
+          {
+            "color": { "solid": { "color": "#FFFFFF" } }
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#E2E8F0" } },
+            "radius": 8
+          }
+        ]
+      }
+    }
+  }
+}

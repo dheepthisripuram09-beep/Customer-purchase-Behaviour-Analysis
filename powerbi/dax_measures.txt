@@ -1,0 +1,262 @@
+// =============================================================================
+// FILE: powerbi/dax_measures.txt
+// PROJECT: Customer Purchase Behaviour Analysis
+// TABLE NAME: cleaned_customer_data
+// NOTE: Import data/processed/cleaned_customer_data.csv into Power BI Desktop
+//       and keep table name as 'cleaned_customer_data'.
+// =============================================================================
+
+
+// -----------------------------------------------------------------------------
+// SECTION 1: CORE KPI MEASURES
+// -----------------------------------------------------------------------------
+
+// Measure: Total Purchases
+// Description: Counts total transactions in the dataset (expected: 3,900).
+// Usage: KPI Card (Page 1), Matrix values.
+Total Purchases =
+COUNTROWS(cleaned_customer_data)
+
+
+// Measure: Total Revenue
+// Description: Sum of Purchase Amount (USD) across all orders (expected: $233,081).
+// Usage: KPI Card (Page 1), Bar/Column chart values.
+Total Revenue =
+SUM(cleaned_customer_data[Purchase Amount (USD)])
+
+
+// Measure: Average Order Value (AOV)
+// Description: Mean purchase amount per transaction (expected: $59.76).
+// Usage: KPI Card (Page 1), Tooltip, Category comparison table.
+Average Order Value =
+AVERAGE(cleaned_customer_data[Purchase Amount (USD)])
+
+
+// Measure: Unique Customers
+// Description: Distinct count of Customer ID (expected: 3,900).
+// Usage: KPI Card (Page 2).
+Unique Customers =
+DISTINCTCOUNT(cleaned_customer_data[Customer ID])
+
+
+// Measure: Average Review Rating
+// Description: Mean customer satisfaction score on observed 2.5–5.0 scale (expected: 3.75).
+// Usage: KPI Card (Page 1), Gauge visual.
+Avg Review Rating =
+AVERAGE(cleaned_customer_data[Review Rating])
+
+
+// Measure: Subscription Rate %
+// Description: Percentage of customers with Subscription Status = "Yes" (expected: 27.0%).
+// Usage: KPI Card (Page 1), Donut chart callout.
+Subscription Rate % =
+DIVIDE(
+    CALCULATE(
+        COUNTROWS(cleaned_customer_data),
+        cleaned_customer_data[Subscription Status] = "Yes"
+    ),
+    COUNTROWS(cleaned_customer_data),
+    0
+)
+
+
+// Measure: Discount Usage Rate %
+// Description: Percentage of orders with Discount Applied = "Yes" (expected: 43.0%).
+// Usage: Operations page KPI card.
+Discount Usage Rate % =
+DIVIDE(
+    CALCULATE(
+        COUNTROWS(cleaned_customer_data),
+        cleaned_customer_data[Discount Applied] = "Yes"
+    ),
+    COUNTROWS(cleaned_customer_data),
+    0
+)
+
+
+// Measure: Average Previous Purchases
+// Description: Mean historical order count per customer (expected: 25.35).
+// Usage: Customer Intelligence KPI card.
+Avg Previous Purchases =
+AVERAGE(cleaned_customer_data[Previous Purchases])
+
+
+// -----------------------------------------------------------------------------
+// SECTION 2: CUSTOMER SEGMENTATION MEASURES
+// -----------------------------------------------------------------------------
+
+// Measure: Champion Revenue
+// Description: Total revenue from Champion segment (35+ previous purchases; expected: $73,090).
+// Usage: KPI Card / Executive summary callout.
+Champion Revenue =
+CALCULATE(
+    [Total Revenue],
+    cleaned_customer_data[Previous Purchases] >= 35
+)
+
+
+// Measure: Champion Customers
+// Description: Count of Champion customers (expected: 1,210).
+// Usage: KPI Card (Page 2).
+Champion Customers =
+CALCULATE(
+    COUNTROWS(cleaned_customer_data),
+    cleaned_customer_data[Previous Purchases] >= 35
+)
+
+
+// Measure: Loyal Customers
+// Description: Count of Loyal customers (20–34 previous purchases; expected: 1,212).
+// Usage: Segment summary card.
+Loyal Customers =
+CALCULATE(
+    COUNTROWS(cleaned_customer_data),
+    cleaned_customer_data[Previous Purchases] >= 20,
+    cleaned_customer_data[Previous Purchases] <= 34
+)
+
+
+// Measure: At-Risk Customers
+// Description: Count of At-Risk customers (10–19 previous purchases; expected: 770).
+// Usage: Segment summary card.
+At-Risk Customers =
+CALCULATE(
+    COUNTROWS(cleaned_customer_data),
+    cleaned_customer_data[Previous Purchases] >= 10,
+    cleaned_customer_data[Previous Purchases] <= 19
+)
+
+
+// Measure: High Spender Orders (>$80)
+// Description: Orders strictly above $80 (expected: 978).
+// Usage: Shipping/Loyalty targeting visuals.
+High Spender Orders =
+CALCULATE(
+    COUNTROWS(cleaned_customer_data),
+    cleaned_customer_data[Purchase Amount (USD)] > 80
+)
+
+
+// -----------------------------------------------------------------------------
+// SECTION 3: ADVANCED CALCULATIONS
+// -----------------------------------------------------------------------------
+
+// Measure: Category Revenue Share %
+// Description: Each selected category's share of total revenue across all categories.
+// Usage: Table/Bar tooltip on Page 3.
+Category Revenue % =
+DIVIDE(
+    [Total Revenue],
+    CALCULATE([Total Revenue], ALL(cleaned_customer_data[Category])),
+    0
+)
+
+
+// Measure: Estimated Annual CLV
+// Description: Estimates annualized spend per customer using AOV x annual purchase multiplier.
+//              Weekly=52 ($3,066), Bi-Weekly=26 ($1,578), Fortnightly=26 ($1,535),
+//              Monthly=12 ($712), Quarterly=4 ($240), Every 3 Months=4 ($240), Annually=1 ($60).
+// Usage: Bar/Column chart by Frequency of Purchases (Page 2).
+Estimated Annual CLV =
+VAR FreqMult =
+    SWITCH(
+        SELECTEDVALUE(cleaned_customer_data[Frequency of Purchases]),
+        "Weekly",         52,
+        "Bi-Weekly",      26,
+        "Fortnightly",    26,
+        "Monthly",        12,
+        "Quarterly",       4,
+        "Every 3 Months",  4,
+        "Annually",        1,
+        BLANK()
+    )
+RETURN
+    IF(ISBLANK(FreqMult), BLANK(), [Average Order Value] * FreqMult)
+
+
+// Measure: Payment Preference Match %
+// Description: % of orders where actual Payment Method equals Preferred Payment Method (15.8%).
+// Usage: Data quality / Operations card.
+Payment Preference Match % =
+DIVIDE(
+    COUNTROWS(
+        FILTER(
+            cleaned_customer_data,
+            cleaned_customer_data[Payment Method] = cleaned_customer_data[Preferred Payment Method]
+        )
+    ),
+    COUNTROWS(cleaned_customer_data),
+    0
+)
+
+
+// -----------------------------------------------------------------------------
+// SECTION 4: TIME INTELLIGENCE TEMPLATES (Requires a Date Table when available)
+// NOTE: This dataset contains Season (Spring/Summer/Fall/Winter) but no exact
+//       transaction date column. Add a Date dimension table in production to
+//       enable the template measures below.
+// -----------------------------------------------------------------------------
+
+// Revenue Prior Year (Template) =
+// CALCULATE([Total Revenue], SAMEPERIODLASTYEAR('Calendar'[Date]))
+//
+// YoY Revenue Growth % (Template) =
+// VAR PriorYr = [Revenue Prior Year (Template)]
+// RETURN DIVIDE([Total Revenue] - PriorYr, PriorYr, BLANK())
+
+
+// -----------------------------------------------------------------------------
+// SECTION 5: CALCULATED COLUMNS
+// -----------------------------------------------------------------------------
+
+// Calculated Column: RFM Segment
+// Description: Classifies customers into 4 loyalty tiers using Previous Purchases.
+RFM Segment =
+SWITCH(
+    TRUE(),
+    cleaned_customer_data[Previous Purchases] >= 35, "Champion",
+    cleaned_customer_data[Previous Purchases] >= 20, "Loyal",
+    cleaned_customer_data[Previous Purchases] >= 10, "At-Risk",
+    "New"
+)
+
+
+// Calculated Column: Age Group
+// Description: Bins Age into 6 standardized demographic cohorts.
+Age Group =
+SWITCH(
+    TRUE(),
+    cleaned_customer_data[Age] <= 25, "18-25",
+    cleaned_customer_data[Age] <= 35, "26-35",
+    cleaned_customer_data[Age] <= 45, "36-45",
+    cleaned_customer_data[Age] <= 55, "46-55",
+    cleaned_customer_data[Age] <= 65, "56-65",
+    "66+"
+)
+
+
+// Calculated Column: Spending Tier
+// Description: Segments individual order value into Low, Medium, and High baskets.
+Spending Tier =
+SWITCH(
+    TRUE(),
+    cleaned_customer_data[Purchase Amount (USD)] >= 75, "High ($75+)",
+    cleaned_customer_data[Purchase Amount (USD)] >= 45, "Medium ($45-$74)",
+    "Low (<$45)"
+)
+
+
+// Calculated Column: Annual Purchase Multiplier
+// Description: Numeric frequency factor for CLV modeling.
+Annual Purchase Multiplier =
+SWITCH(
+    cleaned_customer_data[Frequency of Purchases],
+    "Weekly",         52,
+    "Bi-Weekly",      26,
+    "Fortnightly",    26,
+    "Monthly",        12,
+    "Quarterly",       4,
+    "Every 3 Months",  4,
+    "Annually",        1,
+    0
+)
